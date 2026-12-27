@@ -1,5 +1,6 @@
 package ch.heliolune
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -97,6 +98,16 @@ fun HomeScreen(homeViewModel: HomeViewModel = viewModel()) {
         }
     }
 
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants.values.any { it }) {
+            homeViewModel.useCurrentPosition()
+        } else {
+            homeViewModel.onError("Permission de localisation refusée")
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -117,19 +128,48 @@ fun HomeScreen(homeViewModel: HomeViewModel = viewModel()) {
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(24.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CoordFormat.entries.forEach { format ->
+                FilterChip(
+                    selected = state.coordFormat == format,
+                    onClick = { homeViewModel.onFormatChange(format) },
+                    label = { Text(text = format.label) }
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        val (label1, label2) = when (state.coordFormat) {
+            CoordFormat.WGS84 -> "Latitude" to "Longitude"
+            CoordFormat.LV95 -> "E LV95 (ex. 2'650'750)" to "N LV95 (ex. 1'152'291)"
+            CoordFormat.LV03 -> "E LV03 (ex. 650'750)" to "N LV03 (ex. 152'291)"
+        }
         OutlinedTextField(
-            value = state.latitude,
-            onValueChange = homeViewModel::onLatitudeChange,
-            label = { Text(text = "Latitude") },
+            value = state.coord1,
+            onValueChange = homeViewModel::onCoord1Change,
+            label = { Text(text = label1) },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(
-            value = state.longitude,
-            onValueChange = homeViewModel::onLongitudeChange,
-            label = { Text(text = "Longitude") },
+            value = state.coord2,
+            onValueChange = homeViewModel::onCoord2Change,
+            label = { Text(text = label2) },
             modifier = Modifier.fillMaxWidth()
         )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(onClick = {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }) {
+            Text(text = "Ma position (GPS)")
+        }
         Spacer(modifier = Modifier.height(16.dp))
         OutlinedButton(onClick = { showDatePicker = true }) {
             Text(text = "Date du calcul : ${state.date.format(dateFormatter)}")
@@ -190,6 +230,10 @@ fun HomeScreen(homeViewModel: HomeViewModel = viewModel()) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = error, color = MaterialTheme.colorScheme.error)
         }
+        state.info?.let { info ->
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = info)
+        }
         state.result?.let { result ->
             Spacer(modifier = Modifier.height(24.dp))
             ResultSection(result)
@@ -200,8 +244,9 @@ fun HomeScreen(homeViewModel: HomeViewModel = viewModel()) {
             style = MaterialTheme.typography.titleMedium
         )
         Spacer(modifier = Modifier.height(8.dp))
-        val mapLat = state.latitude.toDoubleOrNull() ?: 46.52
-        val mapLon = state.longitude.toDoubleOrNull() ?: 8.10
+        val position = homeViewModel.resolvePosition()
+        val mapLat = position?.latitude ?: 46.52
+        val mapLon = position?.longitude ?: 8.10
         key(mapLat, mapLon) {
             SwissMapScreen(
                 latitude = mapLat,

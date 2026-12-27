@@ -46,6 +46,15 @@ proto/                Prototype de validation des algorithmes (Python, phase 1)
 4. **Phase 4 — Confort** : courbes heure par heure, mode « meilleure fenêtre de lumière ».
 5. **Phase 5 — Validation** : comparaison MeteoSwiss / PVGIS, tests unitaires des éphémérides.
 
+## Coordonnées et GPS
+
+- Trois formats de saisie au choix : **WGS84** (latitude/longitude), **LV95** et **LV03**
+  (E/N suisses, avec ou sans apostrophes : `2'650'750.2` ou `2650750.2`).
+- Le bouton **« Ma position (GPS) »** utilise le dernier fix connu ou demande une
+  position unique (permissions de localisation demandées à l'exécution).
+- Les conversions WGS84 ↔ LV95/LV03 utilisent les formules approchées de swisstopo
+  (directe) et une inversion numérique de ces formules (précision < 1 m).
+
 ## Données : MNT25 (DHM25) swisstopo
 
 L'application utilise le **MNT25** de swisstopo (maille 25 m, terrain nu) :
