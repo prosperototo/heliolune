@@ -46,6 +46,20 @@ proto/                Prototype de validation des algorithmes (Python, phase 1)
 4. **Phase 4 — Confort** : courbes heure par heure, mode « meilleure fenêtre de lumière ».
 5. **Phase 5 — Validation** : comparaison MeteoSwiss / PVGIS, tests unitaires des éphémérides.
 
+## Données : MNT25 (DHM25) swisstopo
+
+L'application utilise le **MNT25** de swisstopo (maille 25 m, terrain nu) :
+[page produit](https://www.swisstopo.admin.ch/fr/modele-altimetrique-mnt25),
+jeu « MNT25 - Modèle matriciel ESRI ASCII GRID » (ZIP d'environ 269 Mo).
+
+- Dans l'app : bouton **« Importer le MNT25 (ZIP swisstopo) »**, puis choisir le ZIP.
+- L'import extrait une région de 20 × 20 km autour de la position saisie et la stocke
+  dans un format binaire compact (quelques Mo) : les calculs suivants sont 100 % hors ligne.
+- La grille source est en **LV03** (CH1903) et les altitudes en **LN02** ; la position
+  WGS84 est convertie avec les formules approchées de swisstopo (précision ~1 m).
+- L'horizon est calculé dans la région importée ; au-delà, le terrain est considéré ouvert.
+- Source des données : swisstopo, open data, avec mention de la source.
+
 ## Build
 
 Ouvrir le projet dans Android Studio (Ladybug ou plus récent, JDK 17) et lancer la
