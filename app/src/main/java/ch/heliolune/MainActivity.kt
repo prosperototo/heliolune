@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -108,6 +109,14 @@ fun HomeScreen(homeViewModel: HomeViewModel = viewModel()) {
         }
     }
 
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) {
+            homeViewModel.exportYear(uri)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -194,19 +203,32 @@ fun HomeScreen(homeViewModel: HomeViewModel = viewModel()) {
             Text(text = "Import en cours, lecture de la grille complète…")
         }
         Spacer(modifier = Modifier.height(16.dp))
-        Button(
-            onClick = homeViewModel::calculate,
-            enabled = !state.computing && state.hasRealDem
-        ) {
-            Text(text = "Calculer")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(
+                onClick = homeViewModel::calculate,
+                enabled = !state.computing && !state.exporting && state.hasRealDem
+            ) {
+                Text(text = "Calculer")
+            }
+            OutlinedButton(
+                onClick = { exportLauncher.launch("annee-solaire-${state.date.year}.pdf") },
+                enabled = !state.computing && !state.exporting && state.hasRealDem
+            ) {
+                Text(text = "Export")
+            }
         }
         if (!state.hasRealDem) {
             Spacer(modifier = Modifier.height(8.dp))
-            Text(text = "Importez le MNT25 pour activer le calcul")
+            Text(text = "Importez le MNT25 pour activer le calcul et l’export")
         }
         if (state.computing) {
             Spacer(modifier = Modifier.height(16.dp))
             CircularProgressIndicator()
+        }
+        if (state.exporting) {
+            Spacer(modifier = Modifier.height(16.dp))
+            CircularProgressIndicator()
+            Text(text = "Export Année solaire : ${state.exportProgress}/${state.exportTotal} jours")
         }
         state.error?.let { error ->
             Spacer(modifier = Modifier.height(8.dp))

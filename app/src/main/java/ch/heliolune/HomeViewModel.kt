@@ -5,6 +5,7 @@ import android.app.Application
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Bundle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +14,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ch.heliolune.core.DayLightResult
 import ch.heliolune.core.DaylightCalculator
+import ch.heliolune.export.SunYearCalculator
+import ch.heliolune.export.SunYearMetadata
+import ch.heliolune.export.SunYearPdf
 import ch.heliolune.terrain.DemGrid
 import ch.heliolune.terrain.Dhm25
 import ch.heliolune.terrain.Dhm25RegionStore
@@ -21,7 +25,9 @@ import ch.heliolune.terrain.Lv95
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.Locale
 
 enum class CoordFormat(val label: String) {
@@ -41,6 +47,9 @@ data class HomeUiState(
     val hasRealDem: Boolean = false,
     val computing: Boolean = false,
     val importing: Boolean = false,
+    val exporting: Boolean = false,
+    val exportProgress: Int = 0,
+    val exportTotal: Int = 0,
     val result: DayLightResult? = null,
     val error: String? = null,
     val info: String? = null
@@ -89,7 +98,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onError(message: String) {
-        uiState = uiState.copy(error = message, importing = false, info = null)
+        uiState = uiState.copy(error = message, importing = false, exporting = false, info = null)
     }
 
     fun resolvePosition(): GeoPosition? {
@@ -225,6 +234,62 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     importing = false,
                     error = "Import MNT25 impossible : ${e.message}"
                 )
+            }
+        }
+    }
+
+    fun exportYear(output: Uri) {
+        val position = resolvePosition()
+        if (position == null) {
+            uiState = uiState.copy(error = "Coordonnées invalides")
+            return
+        }
+        val dem = realDem
+        val origin = realDemOrigin
+        if (dem == null || origin == null) {
+            uiState = uiState.copy(error = "Importez le MNT25 (ZIP swisstopo) pour exporter")
+            return
+        }
+        val lat = position.latitude
+        val lon = position.longitude
+        val year = uiState.date.year
+        val positionLabel = "${uiState.coordFormat.label} : ${uiState.coord1} / ${uiState.coord2}"
+        val observer = Lv95.fromWgs84ToLv03(lat, lon)
+        val localX = observer.e - origin.e
+        val localY = observer.n - origin.n
+        if (dem.heightAt(localX, localY).isNaN()) {
+            uiState = uiState.copy(error = "Position hors de la région MNT25 importée")
+            return
+        }
+        uiState = uiState.copy(exporting = true, exportProgress = 0, exportTotal = 0, error = null, info = null)
+        viewModelScope.launch(Dispatchers.Default) {
+            try {
+                val cacheKey = "$lat/$lon/MNT25"
+                val profile = profileCache.getOrPut(cacheKey) {
+                    HorizonProfile.compute(dem, localX, localY)
+                }
+                val rows = SunYearCalculator.compute(profile, lat, lon, year, ZoneOffset.UTC) { done, total ->
+                    uiState = uiState.copy(exportProgress = done, exportTotal = total)
+                }
+                val metadata = SunYearMetadata(
+                    year = year,
+                    positionLabel = positionLabel,
+                    latitude = lat,
+                    longitude = lon,
+                    zone = ZoneOffset.UTC,
+                    zoneLabel = "UTC",
+                    generatedAt = Instant.now()
+                )
+                val pdf = SunYearPdf.build(rows, metadata)
+                val stream = getApplication<Application>().contentResolver.openOutputStream(output, "wt")
+                    ?: throw IllegalStateException("Destination PDF indisponible")
+                stream.use { it.write(pdf) }
+                uiState = uiState.copy(
+                    exporting = false,
+                    info = "Export « Année solaire $year » enregistré"
+                )
+            } catch (e: Exception) {
+                uiState = uiState.copy(exporting = false, error = "Export impossible : ${e.message}")
             }
         }
     }
