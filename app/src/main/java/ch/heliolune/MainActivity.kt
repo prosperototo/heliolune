@@ -2,7 +2,9 @@ package ch.heliolune
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -34,11 +36,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.heliolune.core.DayLightResult
 import ch.heliolune.ui.theme.HelioLuneTheme
+import java.io.File
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -74,6 +78,22 @@ private fun formatDuration(minutes: Double): String {
 fun HomeScreen(homeViewModel: HomeViewModel = viewModel()) {
     val state = homeViewModel.uiState
     var showDatePicker by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val copy = File(context.cacheDir, "dhm25-import.zip")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    copy.outputStream().use { output -> input.copyTo(output) }
+                }
+                homeViewModel.importDhm25(copy)
+            } catch (e: Exception) {
+                homeViewModel.onError("Lecture du ZIP impossible : ${e.message}")
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -114,7 +134,31 @@ fun HomeScreen(homeViewModel: HomeViewModel = viewModel()) {
         }
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "Terrain de démonstration (MNT réel en phase 3)",
+            text = "Source du MNT : ${state.demLabel}",
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = {
+                importLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed"))
+            },
+            enabled = !state.importing
+        ) {
+            Text(text = "Importer le MNT25 (ZIP swisstopo)")
+        }
+        if (state.importing) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = "Import en cours, lecture de la grille complète…")
+        }
+        if (state.demLabel != "Terrain de démonstration") {
+            TextButton(onClick = homeViewModel::useDemoTerrain) {
+                Text(text = "Revenir au terrain de démonstration")
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "Terrain de démonstration (utilisé sans import MNT25)",
             style = MaterialTheme.typography.bodyMedium
         )
         FlowRow(
