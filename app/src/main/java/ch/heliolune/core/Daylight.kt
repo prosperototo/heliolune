@@ -13,7 +13,9 @@ data class DayLightResult(
     val moonVisibleMinutes: Double,
     val moonlightMinutes: Double,
     val sunriseUtc: Instant?,
-    val sunsetUtc: Instant?
+    val sunsetUtc: Instant?,
+    val moonriseUtc: Instant?,
+    val moonsetUtc: Instant?
 )
 
 object DaylightCalculator {
@@ -35,6 +37,8 @@ object DaylightCalculator {
         var moonlight = 0.0
         var sunrise: Instant? = null
         var sunset: Instant? = null
+        var moonrise: Instant? = null
+        var moonset: Instant? = null
         for (i in 0 until nSteps) {
             val t = start.plusSeconds((i * stepSeconds).toLong())
             val sun = Solar.position(t, latitude, longitude)
@@ -57,6 +61,8 @@ object DaylightCalculator {
                 sunset = t
             }
             if (moonUp) {
+                if (moonrise == null) moonrise = t
+                moonset = t
                 moonVisible += minutesPerStep
                 val sunBelowHorizon = sun.elevation + Frames.refractionCorrection(sun.elevation) < 0.0
                 if (!moonNightOnly || sunBelowHorizon) {
@@ -64,6 +70,6 @@ object DaylightCalculator {
                 }
             }
         }
-        return DayLightResult(sunshine, moonVisible, moonlight, sunrise, sunset)
+        return DayLightResult(sunshine, moonVisible, moonlight, sunrise, sunset, moonrise, moonset)
     }
 }

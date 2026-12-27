@@ -22,6 +22,8 @@ class DaylightTest {
         assertEquals("2025-06-21T19:25:00Z", r.sunsetUtc.toString())
         assertEquals(890.0, r.moonVisibleMinutes, 1.0)
         assertEquals(51.2, r.moonlightMinutes, 0.5)
+        assertEquals("2025-06-21T00:13:00Z", r.moonriseUtc.toString())
+        assertEquals("2025-06-21T15:02:00Z", r.moonsetUtc.toString())
     }
 
     @Test
@@ -29,6 +31,8 @@ class DaylightTest {
         val r = DaylightCalculator.forDate(flatProfile, 46.52, 8.10, LocalDate.parse("2025-12-21"))
         assertEquals(516.0, r.sunshineMinutes, 1.0)
         assertEquals(1.5, r.moonlightMinutes, 0.5)
+        assertEquals("2025-12-21T08:40:00Z", r.moonriseUtc.toString())
+        assertEquals("2025-12-21T16:41:00Z", r.moonsetUtc.toString())
     }
 
     @Test
@@ -41,6 +45,8 @@ class DaylightTest {
     fun newMoonNightHasAlmostNoMoonlight() {
         val r = DaylightCalculator.forDate(flatProfile, 46.52, 8.10, LocalDate.parse("2025-01-29"))
         assertTrue(r.moonlightMinutes < 1.0)
+        assertEquals("2025-01-29T07:17:00Z", r.moonriseUtc.toString())
+        assertEquals("2025-01-29T16:18:00Z", r.moonsetUtc.toString())
     }
 
     @Test
