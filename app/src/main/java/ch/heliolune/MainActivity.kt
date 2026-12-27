@@ -193,34 +193,16 @@ fun HomeScreen(homeViewModel: HomeViewModel = viewModel()) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = "Import en cours, lecture de la grille complète…")
         }
-        if (state.demLabel != "Terrain de démonstration") {
-            TextButton(onClick = homeViewModel::useDemoTerrain) {
-                Text(text = "Revenir au terrain de démonstration")
-            }
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "Terrain de démonstration (utilisé sans import MNT25)",
-            style = MaterialTheme.typography.bodyMedium
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            DemoTerrain.entries.forEach { terrain ->
-                FilterChip(
-                    selected = state.terrain == terrain,
-                    onClick = { homeViewModel.onTerrainChange(terrain) },
-                    label = { Text(text = terrain.label) }
-                )
-            }
-        }
         Spacer(modifier = Modifier.height(16.dp))
         Button(
             onClick = homeViewModel::calculate,
-            enabled = !state.computing
+            enabled = !state.computing && state.hasRealDem
         ) {
             Text(text = "Calculer")
+        }
+        if (!state.hasRealDem) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = "Importez le MNT25 pour activer le calcul")
         }
         if (state.computing) {
             Spacer(modifier = Modifier.height(16.dp))
@@ -296,6 +278,8 @@ fun HomeScreen(homeViewModel: HomeViewModel = viewModel()) {
 private fun ResultSection(result: DayLightResult) {
     val sunrise = result.sunriseUtc
     val sunset = result.sunsetUtc
+    val moonrise = result.moonriseUtc
+    val moonset = result.moonsetUtc
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = "Ensoleillement : ${formatDuration(result.sunshineMinutes)}",
@@ -305,6 +289,16 @@ private fun ResultSection(result: DayLightResult) {
             Text(
                 text = "Premier soleil direct : ${timeFormatter.format(sunrise)} UTC, " +
                     "dernier : ${timeFormatter.format(sunset)} UTC"
+            )
+        }
+        if (moonrise != null && moonset != null) {
+            Text(
+                text = "Lever de lune (au-dessus du relief) : " +
+                    "${timeFormatter.format(moonrise)} UTC"
+            )
+            Text(
+                text = "Coucher de lune (passage sous le relief) : " +
+                    "${timeFormatter.format(moonset)} UTC"
             )
         }
         Spacer(modifier = Modifier.height(8.dp))

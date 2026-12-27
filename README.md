@@ -93,6 +93,7 @@ journalière), adossés à des valeurs de référence issues du prototype valid�
 ./gradlew testDebugUnitTest
 ```
 
-L'écran MVP accepte une latitude/longitude et une date (sélecteur de date), et calcule
-les durées sur des terrains de démonstration (plat, montagne à l'est/nord) en attendant
-les dalles MNT réelles de la phase 3.
+L'écran accepte une position (WGS84, LV95 ou LV03, ou GPS) et une date (sélecteur de
+date). Le calcul nécessite l'import préalable du MNT25. Les résultats affichés :
+ensoleillement, premier/dernier soleil direct, **lever et coucher de lune par rapport
+au relief**, durée de lune visible et éclairage lunaire pondéré par la phase.

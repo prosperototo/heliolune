@@ -24,12 +24,6 @@ import java.io.File
 import java.time.LocalDate
 import java.util.Locale
 
-enum class DemoTerrain(val label: String) {
-    FLAT("Plat"),
-    MOUNTAIN_EAST("Montagne est"),
-    MOUNTAIN_NORTH("Montagne nord")
-}
-
 enum class CoordFormat(val label: String) {
     WGS84("WGS84"),
     LV95("LV95"),
@@ -43,8 +37,8 @@ data class HomeUiState(
     val coord2: String = "8.10",
     val coordFormat: CoordFormat = CoordFormat.WGS84,
     val date: LocalDate = LocalDate.now(),
-    val terrain: DemoTerrain = DemoTerrain.FLAT,
-    val demLabel: String = "Terrain de démonstration",
+    val demLabel: String = "Aucun MNT25 importé",
+    val hasRealDem: Boolean = false,
     val computing: Boolean = false,
     val importing: Boolean = false,
     val result: DayLightResult? = null,
@@ -72,7 +66,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 val saved = Dhm25RegionStore.load(regionFile)
                 realDem = saved.dem
                 realDemOrigin = Lv95.Point(saved.originE, saved.originN)
-                uiState = uiState.copy(demLabel = "MNT25 swisstopo (région importée)")
+                uiState = uiState.copy(
+                    demLabel = "MNT25 swisstopo (région importée)",
+                    hasRealDem = true
+                )
             } catch (_: Exception) {
                 regionFile.delete()
             }
@@ -89,10 +86,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onDateChange(value: LocalDate) {
         uiState = uiState.copy(date = value)
-    }
-
-    fun onTerrainChange(value: DemoTerrain) {
-        uiState = uiState.copy(terrain = value)
     }
 
     fun onError(message: String) {
@@ -204,13 +197,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun useDemoTerrain() {
-        realDem = null
-        realDemOrigin = null
-        profileCache.clear()
-        uiState = uiState.copy(demLabel = "Terrain de démonstration")
-    }
-
     fun importDhm25(zipFile: File) {
         val position = resolvePosition()
         if (position == null) {
@@ -231,7 +217,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 profileCache.clear()
                 uiState = uiState.copy(
                     importing = false,
-                    demLabel = "MNT25 swisstopo (région de ${REGION_HALF_SIZE_M.toInt() / 1000} km autour de l'import)"
+                    demLabel = "MNT25 swisstopo (région de ${REGION_HALF_SIZE_M.toInt() / 1000} km autour de l'import)",
+                    hasRealDem = true
                 )
             } catch (e: Exception) {
                 uiState = uiState.copy(
@@ -248,43 +235,33 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             uiState = uiState.copy(error = "Coordonnées invalides")
             return
         }
+        val dem = realDem
+        val origin = realDemOrigin
+        if (dem == null || origin == null) {
+            uiState = uiState.copy(error = "Importez le MNT25 (ZIP swisstopo) pour lancer le calcul")
+            return
+        }
         val lat = position.latitude
         val lon = position.longitude
         val day = uiState.date
-        val terrain = uiState.terrain
-        val dem = realDem
-        val origin = realDemOrigin
         uiState = uiState.copy(computing = true, error = null)
         viewModelScope.launch(Dispatchers.Default) {
             try {
-                val result = if (dem != null && origin != null) {
-                    val observer = Lv95.fromWgs84ToLv03(lat, lon)
-                    val localX = observer.e - origin.e
-                    val localY = observer.n - origin.n
-                    if (dem.heightAt(localX, localY).isNaN()) {
-                        uiState = uiState.copy(
-                            computing = false,
-                            error = "Position hors de la région MNT25 importée"
-                        )
-                        return@launch
-                    }
-                    val cacheKey = "$lat/$lon/MNT25"
-                    val profile = profileCache.getOrPut(cacheKey) {
-                        HorizonProfile.compute(dem, localX, localY)
-                    }
-                    DaylightCalculator.forDate(profile, lat, lon, day)
-                } else {
-                    val demoDem = when (terrain) {
-                        DemoTerrain.FLAT -> DemGrid.flat()
-                        DemoTerrain.MOUNTAIN_EAST -> DemGrid.gaussianMountain(peakX = 5000.0, peakY = 0.0)
-                        DemoTerrain.MOUNTAIN_NORTH -> DemGrid.gaussianMountain(peakX = 0.0, peakY = 5000.0)
-                    }
-                    val cacheKey = "$lat/$lon/${terrain.name}"
-                    val profile = profileCache.getOrPut(cacheKey) {
-                        HorizonProfile.compute(demoDem)
-                    }
-                    DaylightCalculator.forDate(profile, lat, lon, day)
+                val observer = Lv95.fromWgs84ToLv03(lat, lon)
+                val localX = observer.e - origin.e
+                val localY = observer.n - origin.n
+                if (dem.heightAt(localX, localY).isNaN()) {
+                    uiState = uiState.copy(
+                        computing = false,
+                        error = "Position hors de la région MNT25 importée"
+                    )
+                    return@launch
                 }
+                val cacheKey = "$lat/$lon/MNT25"
+                val profile = profileCache.getOrPut(cacheKey) {
+                    HorizonProfile.compute(dem, localX, localY)
+                }
+                val result = DaylightCalculator.forDate(profile, lat, lon, day)
                 uiState = uiState.copy(computing = false, result = result)
             } catch (e: Exception) {
                 uiState = uiState.copy(computing = false, error = "Calcul impossible : ${e.message}")
