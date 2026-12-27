@@ -4,16 +4,25 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,9 +36,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ch.heliolune.core.DayLightResult
 import ch.heliolune.ui.theme.HelioLuneTheme
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -47,18 +57,28 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val dateFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("d MMMM uuuu", Locale.FRANCE)
+
+private val timeFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC)
+
+private fun formatDuration(minutes: Double): String {
+    val hours = (minutes / 60).toInt()
+    val mins = (minutes - hours * 60).toInt()
+    return "${hours}h ${mins.toString().padStart(2, '0')}"
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun HomeScreen() {
-    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+fun HomeScreen(homeViewModel: HomeViewModel = viewModel()) {
+    val state = homeViewModel.uiState
     var showDatePicker by remember { mutableStateOf(false) }
-    val dateFormatter = remember {
-        DateTimeFormatter.ofPattern("d MMMM uuuu", Locale.FRANCE)
-    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -75,14 +95,64 @@ fun HomeScreen() {
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(24.dp))
+        OutlinedTextField(
+            value = state.latitude,
+            onValueChange = homeViewModel::onLatitudeChange,
+            label = { Text(text = "Latitude") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = state.longitude,
+            onValueChange = homeViewModel::onLongitudeChange,
+            label = { Text(text = "Longitude") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(16.dp))
         OutlinedButton(onClick = { showDatePicker = true }) {
-            Text(text = "Date du calcul : ${selectedDate.format(dateFormatter)}")
+            Text(text = "Date du calcul : ${state.date.format(dateFormatter)}")
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "Terrain de démonstration (MNT réel en phase 3)",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            DemoTerrain.entries.forEach { terrain ->
+                FilterChip(
+                    selected = state.terrain == terrain,
+                    onClick = { homeViewModel.onTerrainChange(terrain) },
+                    label = { Text(text = terrain.label) }
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = homeViewModel::calculate,
+            enabled = !state.computing
+        ) {
+            Text(text = "Calculer")
+        }
+        if (state.computing) {
+            Spacer(modifier = Modifier.height(16.dp))
+            CircularProgressIndicator()
+        }
+        state.error?.let { error ->
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = error, color = MaterialTheme.colorScheme.error)
+        }
+        state.result?.let { result ->
+            Spacer(modifier = Modifier.height(24.dp))
+            ResultSection(result)
         }
     }
 
     if (showDatePicker) {
         val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = selectedDate
+            initialSelectedDateMillis = state.date
                 .atStartOfDay(ZoneOffset.UTC)
                 .toInstant()
                 .toEpochMilli()
@@ -93,9 +163,11 @@ fun HomeScreen() {
                 TextButton(
                     onClick = {
                         pickerState.selectedDateMillis?.let { millis ->
-                            selectedDate = Instant.ofEpochMilli(millis)
-                                .atZone(ZoneOffset.UTC)
-                                .toLocalDate()
+                            homeViewModel.onDateChange(
+                                Instant.ofEpochMilli(millis)
+                                    .atZone(ZoneOffset.UTC)
+                                    .toLocalDate()
+                            )
                         }
                         showDatePicker = false
                     }
@@ -111,5 +183,29 @@ fun HomeScreen() {
         ) {
             DatePicker(state = pickerState)
         }
+    }
+}
+
+@Composable
+private fun ResultSection(result: DayLightResult) {
+    val sunrise = result.sunriseUtc
+    val sunset = result.sunsetUtc
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = "Ensoleillement : ${formatDuration(result.sunshineMinutes)}",
+            style = MaterialTheme.typography.titleLarge
+        )
+        if (sunrise != null && sunset != null) {
+            Text(
+                text = "Premier soleil direct : ${timeFormatter.format(sunrise)} UTC, " +
+                    "dernier : ${timeFormatter.format(sunset)} UTC"
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(text = "Lune au-dessus de l'horizon : ${formatDuration(result.moonVisibleMinutes)}")
+        Text(
+            text = "Éclairage lunaire (nuit, pondéré par la phase) : " +
+                formatDuration(result.moonlightMinutes)
+        )
     }
 }
