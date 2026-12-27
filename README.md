@@ -28,7 +28,7 @@ journalière est ensuite quasi instantanée.
 - MNT swisstopo 25 m pour la Suisse, repli sur un MNT mondial (Copernicus DEM 30 m) ailleurs.
 - Le MNT décrit le terrain nu : arbres et bâtiments ne sont pas pris en compte (choix assumé,
   mentionné dans l'application).
-- Exclus : pas de widget, pas d'export PDF.
+- Exclus : pas de widget.
 
 ## Structure du dépôt
 
@@ -43,7 +43,8 @@ proto/                Prototype de validation des algorithmes (Python, phase 1)
    validation sur des références astronomiques et des MNT synthétiques. (`proto/`)
 2. **Phase 2 — MVP Android** : position + date → durées d'ensoleillement et d'éclairage lunaire.
 3. **Phase 3 — Hors ligne** : dalles MNT, carte offline, cache des profils d'horizon.
-4. **Phase 4 — Confort** : courbes heure par heure, mode « meilleure fenêtre de lumière ».
+4. **Phase 4 — Export** : tableau PDF « Année solaire » avec lever et coucher du soleil
+   pour chaque jour de l’année de la date sélectionnée.
 5. **Phase 5 — Validation** : comparaison MeteoSwiss / PVGIS, tests unitaires des éphémérides.
 
 ## Coordonnées et GPS
@@ -68,6 +69,21 @@ jeu « MNT25 - Modèle matriciel ESRI ASCII GRID » (ZIP d'environ 269 Mo).
   WGS84 est convertie avec les formules approchées de swisstopo (précision ~1 m).
 - L'horizon est calculé dans la région importée ; au-delà, le terrain est considéré ouvert.
 - Source des données : swisstopo, open data, avec mention de la source.
+
+## Export — Année solaire
+
+Le bouton **« Export »** ouvre le sélecteur de destination Android, puis génère un PDF
+intitulé **« Année solaire »** contenant, pour **tous les jours de l’année civile de la
+date sélectionnée**, la date, l’heure de lever et l’heure de coucher du soleil.
+
+- La position est celle actuellement sélectionnée : GPS, saisie WGS84, LV95 ou LV03.
+- Le calcul utilise le profil d’horizon du **MNT25 importé** ; l’export est désactivé sans
+  MNT ou si la position est hors de la région importée.
+- Les heures sont en **UTC**, comme dans le reste de l’application, et la mention est
+  imprimée dans le tableau. Les événements de la veille ou du lendemain sont suffixés.
+- Le PDF A4 est paginé avec en-tête répété, position, source du relief et numéros de page.
+- Le fichier proposé est `annee-solaire-<année>.pdf` ; l’utilisateur choisit son emplacement
+  via le sélecteur de documents Android, sans permission de stockage supplémentaire.
 
 ## Carte hors ligne
 
