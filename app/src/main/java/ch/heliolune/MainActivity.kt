@@ -47,6 +47,7 @@ import ch.heliolune.map.SwissMapScreen
 import ch.heliolune.ui.theme.HelioLuneTheme
 import java.io.File
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -218,7 +219,7 @@ fun HomeScreen(homeViewModel: HomeViewModel = viewModel()) {
         }
         state.result?.let { result ->
             Spacer(modifier = Modifier.height(24.dp))
-            ResultSection(result)
+            ResultSection(result, state.date)
         }
         Spacer(modifier = Modifier.height(24.dp))
         Text(
@@ -274,33 +275,28 @@ fun HomeScreen(homeViewModel: HomeViewModel = viewModel()) {
     }
 }
 
+private fun formatEvent(label: String, time: Instant?, day: LocalDate): String {
+    if (time == null) return "$label : —"
+    val eventDay = time.atZone(ZoneOffset.UTC).toLocalDate()
+    val suffix = when {
+        eventDay.isBefore(day) -> " (veille)"
+        eventDay.isAfter(day) -> " (lendemain)"
+        else -> ""
+    }
+    return "$label : ${timeFormatter.format(time)} UTC$suffix"
+}
+
 @Composable
-private fun ResultSection(result: DayLightResult) {
-    val sunrise = result.sunriseUtc
-    val sunset = result.sunsetUtc
-    val moonrise = result.moonriseUtc
-    val moonset = result.moonsetUtc
+private fun ResultSection(result: DayLightResult, day: LocalDate) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = "Ensoleillement : ${formatDuration(result.sunshineMinutes)}",
             style = MaterialTheme.typography.titleLarge
         )
-        if (sunrise != null && sunset != null) {
-            Text(
-                text = "Premier soleil direct : ${timeFormatter.format(sunrise)} UTC, " +
-                    "dernier : ${timeFormatter.format(sunset)} UTC"
-            )
-        }
-        if (moonrise != null && moonset != null) {
-            Text(
-                text = "Lever de lune (au-dessus du relief) : " +
-                    "${timeFormatter.format(moonrise)} UTC"
-            )
-            Text(
-                text = "Coucher de lune (passage sous le relief) : " +
-                    "${timeFormatter.format(moonset)} UTC"
-            )
-        }
+        Text(text = formatEvent("Premier soleil direct", result.sunriseUtc, day))
+        Text(text = formatEvent("Dernier soleil direct", result.sunsetUtc, day))
+        Text(text = formatEvent("Lever de lune (au-dessus du relief)", result.moonriseUtc, day))
+        Text(text = formatEvent("Coucher de lune (sous le relief)", result.moonsetUtc, day))
         Spacer(modifier = Modifier.height(8.dp))
         Text(text = "Lune au-dessus de l'horizon : ${formatDuration(result.moonVisibleMinutes)}")
         Text(
