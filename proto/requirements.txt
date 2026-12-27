@@ -1,0 +1,4 @@
+numpy>=1.26
+pytest>=8.0
+astral>=3.2
+pyephem>=4.1
