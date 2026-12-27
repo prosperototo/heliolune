@@ -49,5 +49,17 @@ proto/                Prototype de validation des algorithmes (Python, phase 1)
 ## Build
 
 Ouvrir le projet dans Android Studio (Ladybug ou plus récent, JDK 17) et lancer la
-configuration `app`. La structure Gradle initiale n'a pas encore été compilée en
-intégration continue.
+configuration `app`.
+
+## Tests
+
+Tests unitaires JVM du moteur de calcul (éphémérides, profil d'horizon, intégration
+journalière), adossés à des valeurs de référence issues du prototype validé :
+
+```bash
+./gradlew testDebugUnitTest
+```
+
+L'écran MVP accepte une latitude/longitude et une date (sélecteur de date), et calcule
+les durées sur des terrains de démonstration (plat, montagne à l'est/nord) en attendant
+les dalles MNT réelles de la phase 3.
