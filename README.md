@@ -60,6 +60,16 @@ jeu « MNT25 - Modèle matriciel ESRI ASCII GRID » (ZIP d'environ 269 Mo).
 - L'horizon est calculé dans la région importée ; au-delà, le terrain est considéré ouvert.
 - Source des données : swisstopo, open data, avec mention de la source.
 
+## Carte hors ligne
+
+L'écran affiche une carte au-dessus des résultats, dans le repère **LV03** comme le
+MNT25 : tuiles WMTS `ch.swisstopo.pixelkarte-farbe` (wmts.geo.admin.ch), dessinées par
+un moteur cartographique maison (`map/SwissMapMath.kt`, niveaux de zoom extraits du
+GetCapabilities). Les tuiles sont mises en cache sur l'appareil : le bouton
+**« Hors ligne »** précharge les zooms 18 à 20 (50 à 10 m/px) sur 20 × 20 km autour de
+la position ; ensuite la carte reste consultable sans réseau. Gestes : glisser pour
+déplacer, pincer pour zoomer.
+
 ## Build
 
 Ouvrir le projet dans Android Studio (Ladybug ou plus récent, JDK 17) et lancer la

@@ -31,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.heliolune.core.DayLightResult
+import ch.heliolune.map.SwissMapScreen
 import ch.heliolune.ui.theme.HelioLuneTheme
 import java.io.File
 import java.time.Instant
@@ -191,6 +193,21 @@ fun HomeScreen(homeViewModel: HomeViewModel = viewModel()) {
         state.result?.let { result ->
             Spacer(modifier = Modifier.height(24.dp))
             ResultSection(result)
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        Text(
+            text = "Carte swisstopo (tuiles en cache hors ligne)",
+            style = MaterialTheme.typography.titleMedium
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        val mapLat = state.latitude.toDoubleOrNull() ?: 46.52
+        val mapLon = state.longitude.toDoubleOrNull() ?: 8.10
+        key(mapLat, mapLon) {
+            SwissMapScreen(
+                latitude = mapLat,
+                longitude = mapLon,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 
