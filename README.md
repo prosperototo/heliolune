@@ -112,4 +112,7 @@ journalière), adossés à des valeurs de référence issues du prototype valid�
 L'écran accepte une position (WGS84, LV95 ou LV03, ou GPS) et une date (sélecteur de
 date). Le calcul nécessite l'import préalable du MNT25. Les résultats affichés :
 ensoleillement, premier/dernier soleil direct, **lever et coucher de lune par rapport
-au relief**, durée de lune visible et éclairage lunaire pondéré par la phase.
+au relief**, durée de lune visible et éclairage lunaire pondéré par la phase. Les heures
+d’événements sont de vraies transitions (pas les bornes de la journée) : si l’astre est
+déjà levé à minuit ou encore levé à 23:59, l’heure réelle est affichée avec la mention
+« veille » ou « lendemain ».

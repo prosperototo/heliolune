@@ -42,6 +42,16 @@ class DaylightTest {
     }
 
     @Test
+    fun moonAlreadyUpAtMidnightReportsActualTransitions() {
+        val r = DaylightCalculator.forDate(flatProfile, 46.52, 8.10, LocalDate.parse("2025-01-13"))
+        assertEquals(LocalDate.parse("2025-01-13"), r.day)
+        assertEquals("2025-01-12T14:06:00Z", r.moonriseUtc.toString())
+        assertEquals("2025-01-14T07:56:00Z", r.moonsetUtc.toString())
+        assertEquals("2025-01-13T07:08:00Z", r.sunriseUtc.toString())
+        assertEquals("2025-01-13T16:05:00Z", r.sunsetUtc.toString())
+    }
+
+    @Test
     fun newMoonNightHasAlmostNoMoonlight() {
         val r = DaylightCalculator.forDate(flatProfile, 46.52, 8.10, LocalDate.parse("2025-01-29"))
         assertTrue(r.moonlightMinutes < 1.0)
